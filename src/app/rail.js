@@ -15,7 +15,7 @@
  * решает потребитель.
  */
 
-import { attachRailKeyboardNav, createRailOverview, rerenderRail } from './rail-overview.js';
+import { attachRailKeyboardNav, createRailOverview, rerenderRail, SUBSECTION_CLASS } from './rail-overview.js';
 
 /** Пункт рейла рисуется кнопкой `.tab` — так же, как полоса инструментов. */
 const TAB_CLASS = 'tab';
@@ -30,6 +30,48 @@ function overviewButton(doc, label, selected) {
   button.title=label;button.innerHTML=OVERVIEW_ICON;return button;
 }
 
+/** Значок пункта или подраздела: готовая разметка, контур SVG или символ. */
+function drawIcon(button, item) {
+  if (item.icon) button.insertAdjacentHTML('afterbegin', item.icon);
+  else if (item.iconPath) {
+    button.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${item.iconPath}"></path></svg>`;
+  } else if (item.glyph) button.insertAdjacentHTML('afterbegin', `<span class="tab-glyph">${item.glyph}</span>`);
+}
+
+/**
+ * Раскрытая ветка: вкладка раздела и кнопки её подразделов в общей рамке.
+ *
+ * Подразделы — не `.tab`: они не участвуют в обзоре и не считаются разделами,
+ * поэтому выбранный отмечен `aria-pressed`, а не `aria-selected`.
+ */
+function railBranch(tab, item, { currentSubsectionId, onSelectSubsection, isUserAction }) {
+  const branch = document.createElement('div');
+  branch.className = 'prep-rail-branch';
+  const list = document.createElement('div');
+  list.className = 'prep-rail-subsections';
+  list.setAttribute('role', 'group');
+  list.setAttribute('aria-label', item.subsectionsLabel ?? item.label);
+  for (const subsection of item.subsections) {
+    const selected = subsection.id === currentSubsectionId;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = SUBSECTION_CLASS;
+    button.dataset.railSubsection = subsection.id;
+    button.setAttribute('aria-label', subsection.label);
+    button.setAttribute('aria-pressed', String(selected));
+    if (subsection.controls) button.setAttribute('aria-controls', subsection.controls);
+    button.title = subsection.label;
+    drawIcon(button, subsection);
+    if (onSelectSubsection) {
+      button.addEventListener('click', (event) => {
+        onSelectSubsection(subsection.id, { itemId: item.id, active: selected, userAction: isUserAction(event) });
+      });
+    }
+    list.append(button);
+  }
+  branch.append(tab, list);
+  return branch;
+}
 
 /**
  * Кнопка раздела «доступна», если её не скрыли и не вынесли в отдельный док.
@@ -191,8 +233,16 @@ export function attachRailPanel({
  * `onSelect`. Повторный клик по активной кнопке приходит как `active: true`,
  * и машина обзора решает, включать ли режим.
  *
+ * У пункта могут быть подразделы. Они раскрываются под его вкладкой, пока он
+ * выбран, и сворачиваются в обзоре и при выборе другого пункта. Какой подраздел
+ * открыт, хранит потребитель: у него есть и другие способы его сменить (карточки,
+ * «назад»). Сменился подраздел или их состав — вызовите `renderRail` ещё раз, но
+ * без `scroll`, чтобы содержимое не прокрутилось к началу.
+ *
  * @param {HTMLElement} rail полоса кнопок
- * @param {Array<{id: string, label: string, icon?: string, iconPath?: string, glyph?: string}>} items
+ * @param {Array<{id: string, label: string, icon?: string, iconPath?: string, glyph?: string,
+ *   subsections?: Array<{id: string, label: string, icon?: string, iconPath?: string, glyph?: string, controls?: string}>,
+ *   subsectionsLabel?: string}>} items
  * @param {object} [options]
  * @param {string} [options.dataKey='tab'] ключ `dataset` с id пункта
  * @param {string|null} [options.currentId=null] выбранный пункт
@@ -201,6 +251,8 @@ export function attachRailPanel({
  * @param {string} [options.overviewLabel='Все разделы'] подпись в обзоре
  * @param {string} [options.controls=null] id панели, которой принадлежат пункты
  * @param {(id: string, info: {active: boolean, userAction: boolean}) => void} [options.onSelect]
+ * @param {string|null} [options.currentSubsectionId=null] открытый подраздел выбранного пункта
+ * @param {(id: string, info: {itemId: string, active: boolean, userAction: boolean}) => void} [options.onSelectSubsection]
  * @param {(event: Event) => boolean} [options.isUserAction] настоящий ли это ввод
  *   (по умолчанию — всё, что не синтетический `.click()`)
  * @param {HTMLElement} [options.scroll] контейнер содержимого: при выборе пункта
@@ -214,6 +266,8 @@ export function renderRail(rail, items = [], {
   overviewLabel = 'Все разделы',
   controls = null,
   onSelect = null,
+  currentSubsectionId = null,
+  onSelectSubsection = null,
   isUserAction = (event) => !!event?.isTrusted,
   scroll = null,
   includeOverview = true,
@@ -239,10 +293,7 @@ export function renderRail(rail, items = [], {
       button.setAttribute('aria-label', item.label);
       if (controls) button.setAttribute('aria-controls', controls);
       button.title = item.label;
-      if (item.icon) button.insertAdjacentHTML('afterbegin', item.icon);
-      else if (item.iconPath) {
-        button.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${item.iconPath}"></path></svg>`;
-      } else if (item.glyph) button.insertAdjacentHTML('afterbegin', `<span class="tab-glyph">${item.glyph}</span>`);
+      drawIcon(button, item);
       if (onSelect) {
         button.addEventListener('click', (event) => {
           onSelect(item.id, {
@@ -254,7 +305,11 @@ export function renderRail(rail, items = [], {
           });
         });
       }
-      rail.append(button);
+      const expandable = !!item.subsections?.length;
+      if (expandable) button.setAttribute('aria-expanded', String(selected));
+      rail.append(expandable && selected
+        ? railBranch(button, item, { currentSubsectionId, onSelectSubsection, isUserAction })
+        : button);
     }
   });
   if (title) {

@@ -21,7 +21,7 @@
   margin: 0;
 }
 .tabs { display: flex; flex: 0 0 30px; flex-direction: column; align-items: center; gap: 2px; width: 30px; padding: 3px 2px; background: #202020; border-right: 1px solid var(--b-border); }
-.tab { display: grid; place-items: center; flex: 0 0 26px; width: 26px; height: 26px; padding: 5px; border: 0; border-radius: var(--b-radius); background: transparent; color: var(--b-text-dim); cursor: pointer; }
+.tab { display: grid; place-items: center; flex: 0 0 var(--prep-rail-tab-size, 26px); width: var(--prep-rail-tab-size, 26px); height: var(--prep-rail-tab-size, 26px); padding: var(--prep-rail-tab-padding, 5px); border: 0; border-radius: var(--b-radius); background: transparent; color: var(--b-text-dim); cursor: pointer; }
 /* Перетаскивание обещает только та полоса, где инструменты можно менять
    местами: меню инструментов помечает её `is-sortable`. Рейл разделов внутри
    одного инструмента доку не подвластен — там курсор обычный. */
@@ -37,6 +37,14 @@
 .prep-rail-overview:hover{background:var(--prep-rail-overview-hover-bg,var(--b-widget-hover));color:var(--prep-rail-overview-hover-color,var(--b-text))}
 .prep-rail-overview[aria-pressed="true"]{background:var(--prep-rail-overview-active-bg,var(--b-accent));color:var(--prep-rail-overview-active-color,#fff)}
 .prep-rail-overview:focus-visible{outline:2px solid var(--b-accent-hover);outline-offset:-2px}
+/* Раскрытая ветка рейла: вкладка раздела и его подразделы в общей рамке. */
+.prep-rail-branch { --prep-rail-tab-size:var(--prep-rail-branch-tab-size,22px);--prep-rail-tab-padding:var(--prep-rail-branch-tab-padding,3px);display:flex;flex:none;flex-direction:column;align-items:center;gap:var(--prep-rail-branch-gap,3px);box-sizing:border-box;width:var(--prep-rail-branch-width,26px);padding:var(--prep-rail-branch-padding,1px);border:1px solid var(--prep-rail-branch-border,var(--b-border));border-radius:var(--prep-rail-branch-radius,var(--b-radius));background:var(--prep-rail-branch-bg,transparent); }
+.prep-rail-subsections { display:flex;flex-direction:column;gap:var(--prep-rail-subsection-gap,2px); }
+.prep-rail-subsection { display:grid;place-items:center;box-sizing:border-box;width:var(--prep-rail-subsection-size,22px);height:var(--prep-rail-subsection-size,22px);padding:var(--prep-rail-subsection-padding,4px);border:0;border-radius:var(--b-radius);background:transparent;color:var(--prep-rail-subsection-color,var(--b-text-dim));cursor:pointer; }
+.prep-rail-subsections .prep-rail-subsection svg { display:block;width:100%;height:100%; }
+.prep-rail-subsection:hover { background:var(--prep-rail-subsection-hover-bg,var(--b-widget-hover));color:var(--prep-rail-subsection-hover-color,var(--b-text)); }
+.prep-rail-subsection[aria-pressed="true"] { background:var(--prep-rail-subsection-active-bg,var(--b-accent));color:var(--prep-rail-subsection-active-color,#fff); }
+.prep-rail-subsection:focus-visible { outline:2px solid var(--prep-rail-subsection-focus,var(--b-accent-hover));outline-offset:-2px; }
 .tab:hover { background: var(--b-widget-hover); color: var(--b-text); }
 .tab.active { background: var(--b-accent); color: #fff; }
 .tab.is-docked { box-shadow: inset -2px 0 0 var(--b-accent-hover); }

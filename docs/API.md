@@ -190,8 +190,56 @@ renderRail(rail, groups.map(g => ({ id: g.id, label: g.label, icon: g.svg })), {
 
 `rerenderRail(rail, dataKey, rebuild)` перерисовывает кнопки без потери фокуса:
 позиция клавиатуры запоминается по `dataset[dataKey]` до перестройки и
-возвращается после, если фокус был на полосе. Без этого навигация стрелками
+возвращается после, если фокус был на полосе. С исчезнувшего подраздела фокус
+переходит на вкладку его раздела. Без этого навигация стрелками
 работает только до первой перерисовки.
+
+#### Подразделы
+
+У пункта могут быть подразделы. Пока пункт выбран, они раскрыты под его вкладкой
+в общей рамке; в обзоре и при выборе другого пункта ветка сворачивается.
+
+```js
+const items = [
+  { id: 'face', label: 'Лицо', iconPath: '…' },
+  { id: 'hair', label: 'Волосы', iconPath: '…', subsectionsLabel: 'Подразделы волос', subsections: [
+    { id: 'style', label: 'Причёска', iconPath: '…', controls: 'hair-section-style' },
+    { id: 'zones', label: 'Зоны роста', iconPath: '…', controls: 'hair-section-zones' },
+  ] },
+];
+let subsection = null;
+
+function drawRail({ toTop = false } = {}) {
+  renderRail(rail, items, {
+    currentId: overview.state.currentId, overview: overview.state.overview,
+    currentSubsectionId: subsection, isUserAction: overview.isUserAction,
+    onSelect: (id, info) => overview.select(id, info),
+    onSelectSubsection: (id, { itemId }) => { subsection = id; openSubsection(itemId, id); drawRail(); },
+    scroll: toTop ? scroll : null,
+  });
+}
+```
+
+| Поле или опция | Назначение |
+| --- | --- |
+| `item.subsections` | подразделы: `id`, `label`, значок (`icon`, `iconPath` или `glyph`) и `controls` — id панели для `aria-controls`. Пустой список ветку не создаёт. |
+| `item.subsectionsLabel` | подпись группы подразделов для вспомогательных технологий; по умолчанию `label` пункта. |
+| `currentSubsectionId` | открытый подраздел выбранного пункта; `null` — ни один. |
+| `onSelectSubsection(id, { itemId, active, userAction })` | клик по подразделу; `active` — он уже был открыт. |
+
+Открытый подраздел хранит приложение: сменить его можно и карточкой, и кнопкой
+«назад». После такой смены или смены состава подразделов вызовите `renderRail`
+ещё раз без `scroll` — с ним содержимое прокрутится к началу.
+
+Клавиатуру даёт тот же `attachRailKeyboardNav`: `→` на вкладке входит в ветку, `↑`,
+`↓`, `Home` и `End` переключают подразделы, `←` возвращает на вкладку. Между
+разделами стрелки ходят как обычно, минуя подразделы.
+
+Вид ветки настраивают переменные `--prep-rail-branch-*` (`width`, `padding`, `gap`,
+`border`, `radius`, `bg`, `tab-size`, `tab-padding`) и `--prep-rail-subsection-*`
+(`size`, `padding`, `gap`, `color`, `hover-bg`, `hover-color`, `active-bg`,
+`active-color`, `focus`). Размер вкладок самого рейла — `--prep-rail-tab-size` и
+`--prep-rail-tab-padding`.
 
 ## Элементы управления
 

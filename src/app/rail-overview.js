@@ -14,6 +14,11 @@
 
 import { navByRail } from './rail-nav-registry.js';
 
+/** Кнопка подраздела в раскрытой ветке рейла (см. `renderRail`). */
+export const SUBSECTION_CLASS = 'prep-rail-subsection';
+const branchOf = (node) => node?.closest?.('.prep-rail-branch') ?? null;
+const subsectionsOf = (branch) => [...branch.querySelectorAll(`.${SUBSECTION_CLASS}`)];
+
 /**
  * Создать машину состояний обзора для одного рейла.
  *
@@ -115,6 +120,8 @@ export function createRailOverview({ onChange, initialId = null } = {}) {
  * фокуса навигация «отжимает» раздел лишь однажды: после первого Enter или
  * стрелки фокус уходит в `body`, и следующее нажатие уже ни на что не
  * попадает. Фокус возвращается, только если он и до перерисовки был на рейле.
+ * С подраздела он возвращается на тот же подраздел, а если его больше нет —
+ * на вкладку его раздела.
  *
  * @param {HTMLElement} rail контейнер кнопок
  * @param {string} dataKey имя `dataset`-ключа, в котором кнопка хранит свой id
@@ -123,13 +130,17 @@ export function createRailOverview({ onChange, initialId = null } = {}) {
 export function rerenderRail(rail, dataKey, rebuild) {
   if (!rail) { rebuild?.(); return; }
   const active=rail.contains(document.activeElement)?document.activeElement:null;
-  const focusedId=active?.dataset?.[dataKey], focusedOverview=active?.classList?.contains('prep-rail-overview');
+  const focusedSubsection=active?.dataset?.railSubsection;
+  const focusedId=active?.dataset?.[dataKey] ?? (focusedSubsection && branchOf(active)?.querySelector('.tab')?.dataset[dataKey]);
+  const focusedOverview=active?.classList?.contains('prep-rail-overview');
   rebuild?.();
   if(focusedOverview){rail.querySelectorAll('.prep-rail-overview')[0]?.focus();return;}
   if (!focusedId) return;
   const restored = [...rail.querySelectorAll('.tab')]
     .find((button) => button.dataset[dataKey] === focusedId);
-  restored?.focus();
+  const branch = focusedSubsection ? branchOf(restored) : null;
+  const subsection = branch && subsectionsOf(branch).find((button) => button.dataset.railSubsection === focusedSubsection);
+  (subsection ?? restored)?.focus();
 }
 
 /**
@@ -139,6 +150,10 @@ export function rerenderRail(rail, dataKey, rebuild) {
  * а `Home`/`End` прыгали к краям; `Enter` и пробел активируют кнопку. Без этого
  * по полосе ходят только `Tab`-ом, а «отжать» раздел с клавиатуры можно лишь
  * один раз — после перерисовки кнопок фокус теряется (см. `rerenderRail`).
+ *
+ * В раскрытую ветку ведёт стрелка вправо, обратно на вкладку — влево; внутри
+ * ветки `↑`, `↓`, `Home` и `End` ходят по подразделам. Влево только переносит
+ * фокус: повторный выбор активной вкладки включил бы обзор.
  *
  * Обработчика на рейл ровно один: полосу объявляет и меню инструментов, и сама
  * панель, а два обработчика дали бы двойной шаг стрелки (с `look` сразу на
@@ -167,23 +182,43 @@ export function attachRailKeyboardNav(rail, { overview, selector = '.tab' } = {}
   }
   const state = { overview: overview ?? null, selector };
   const arrows = ['ArrowUp', 'ArrowDown', 'Home', 'End'];
+  const pick = (button) => {
+    button.focus();
+    state.overview?.beginKeyboardSelection();
+    button.click();
+  };
 
   const onKeyDown = (event) => {
     if (event.key === 'Enter' || event.key === ' ') {
       state.overview?.beginKeyboardSelection();
       return;
     }
+    const focused = globalThis.document?.activeElement;
+    // Alt+← и подобные сочетания принадлежат браузеру.
+    const branch = event.altKey || event.ctrlKey || event.metaKey ? null : branchOf(focused);
+    const inside = !!branch && !!focused.dataset.railSubsection;
+    if (inside && event.key === 'ArrowLeft') {
+      event.preventDefault();
+      branch.querySelector('.tab')?.focus();
+      return;
+    }
+    if (branch && !inside && event.key === 'ArrowRight') {
+      event.preventDefault();
+      const subsections = subsectionsOf(branch);
+      const current = subsections.find((button) => button.getAttribute('aria-pressed') === 'true');
+      if (current) current.focus();
+      else pick(subsections[0]);
+      return;
+    }
     if (!arrows.includes(event.key)) return;
-    const buttons = [...rail.querySelectorAll(state.selector)];
-    const index = buttons.indexOf(globalThis.document?.activeElement);
+    const buttons = inside ? subsectionsOf(branch) : [...rail.querySelectorAll(state.selector)];
+    const index = buttons.indexOf(focused);
     if (index < 0) return;
     event.preventDefault();
     const next = event.key === 'Home' ? 0
       : event.key === 'End' ? buttons.length - 1
       : (index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
-    buttons[next].focus();
-    state.overview?.beginKeyboardSelection();
-    buttons[next].click();
+    pick(buttons[next]);
   };
 
   navByRail.set(rail, state);
