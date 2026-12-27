@@ -274,3 +274,10 @@ img.b-brand-logo { width: 24px; height: 24px; margin: -1px -3px; object-fit: con
 .ai-scope.ai-structure.prep-structure{display:flex;flex-direction:column;padding:0;overflow:hidden;background:var(--prep-structure-surface);color:var(--prep-structure-text)}
 .ai-scope.prep-structure .prep-tree-row button{width:22px;min-width:22px;height:22px;padding:0;border:0;background:transparent;color:var(--prep-structure-muted)}
 .ai-scope.prep-structure .prep-tree-row button:hover:not(:disabled){background:var(--prep-structure-hover)}
+
+/* Object hierarchy: layout is opt-in, editor visibility remains host-owned. */
+.prep-object-tree .prep-tree-row{display:flex;align-items:center;gap:6px;min-height:27px;font-size:12px}
+.prep-object-tree .prep-tree-row:hover{background:#8882}
+.prep-object-tree .prep-tree-row button{background:none;color:inherit;border:none;width:20px;padding:0;cursor:pointer}
+.prep-object-tree .prep-tree-marker{width:7px;height:7px;border-radius:50%}
+.prep-object-tree small{opacity:.65;margin-left:auto}

@@ -1,6 +1,6 @@
 {
   "name": "uix-preparatorio",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Браузерная библиотека интерфейса редакторов Preparatorio без серверного хоста",
   "type": "module",
   "files": [
@@ -21,7 +21,7 @@
     "./mark.svg": "./src/web/assets/images/preparatorio-mark.svg"
   },
   "scripts": {
-    "test": "node --test tests/*.test.js"
+    "test": "node --test --test-concurrency=2 tests/*.test.js"
   },
   "dependencies": {
     "@lumino/application": "^2.4.11",
@@ -45,5 +45,8 @@
   "license": "MIT",
   "devDependencies": {
     "jsdom": "^26.1.0"
+  },
+  "engines": {
+    "node": ">=20.19.0"
   }
 }
